@@ -30,7 +30,7 @@
 #         draft PR exists before first implementation commit (baseRefName ==
 #         ai/integration, isDraft == true); on completion: body updated,
 #         isDraft == false, auto-merge armed with --merge, board left
-#         `In Progress`, result.json outcome=pr_opened, one marker comment.
+#         `In Review`, result.json outcome=pr_opened, one marker comment.
 #   E2E2  Preflight fail (`Fit: no` or unresolved blocker): no branch, no PR,
 #         no spec files written; board `Blocked`; one comment; result.json
 #         outcome=stopped stage=spec.
@@ -127,7 +127,8 @@ hook_near "UT1 E18 hook adjacent to --merge-mode validation stop" 'Result hook (
 
 # UT2 — FOUNDRY_MODE activation gate + banner
 contains "UT2 FOUNDRY_MODE derivation (headless AND base, iff)" "$CMD" 'FOUNDRY_MODE**: `true` if and only if HEADLESS is `true` AND BASE is not `null`'
-contains "UT2 interactive path unchanged sentence" "$CMD" 'byte-for-byte unchanged'
+contains "UT2 interactive path unchanged except best-effort board sync" "$CMD" 'unchanged except for the best-effort board status sync (Step 0.5c)'
+contains "UT2 BOARD_SYNC tri-state" "$CMD" '`BOARD_SYNC` = `foundry` when FOUNDRY_MODE is `true`, else `interactive` when a numeric issue resolves on a linked board, else `off`'
 contains "UT2 --quick orthogonal in Foundry mode" "$CMD" '`--quick` remains allowed in Foundry mode'
 contains "UT2 banner foundry=FOUNDRY_MODE" "$CMD" 'foundry=FOUNDRY_MODE'
 contains "UT2 banner merge-mode=MERGE_MODE" "$CMD" 'merge-mode=MERGE_MODE'
@@ -159,6 +160,8 @@ contains "UT4 C6 release exact value" "$SKILL" '--value "$TARGET_STATUS"'
 contains "UT4 claim precedes branch ops" "$CMD" 'before the first `git checkout -b`, commit, or push'
 contains "UT4 never Ready/Integrated write" "$SKILL" 'Never write `Ready` or `Integrated`'
 contains "UT4 exact case-sensitive values" "$SKILL" 'exact, case-sensitive'
+contains "UT4 F2 permits In Review" "$SKILL" '`In Progress`, `In Review`, or `Blocked`'
+contains "UT4 In Review is optional (degrade, never create)" "$SKILL" '`In Review` is optional'
 hook_near "UT4 E20 hook adjacent to the board claim failure" 'Result hook (E20)' 'Board claim failed:'
 
 # Foundry Stop Protocol — single definition, distinct anchors (anchor budget)
@@ -321,7 +324,10 @@ contains "UT9 C12 gh pr ready invocation" "$CMD" 'timeout 120 gh pr ready "$PR_N
 contains "UT9 C12 auto mode merge" "$CMD" 'gh pr merge "$PR_NUMBER" --auto --merge'
 contains "UT9 C12 direct mode merge" "$CMD" 'gh pr merge "$PR_NUMBER" --merge'
 contains "UT9 one-strategy prohibition" "$CMD" 'never retry a failed'
-contains "UT9 board stays In Progress" "$CMD" 'The board stays `In Progress`'
+contains "UT9 board left In Review on success" "$CMD" 'The board is left `In Review` on success'
+contains "UT9 phase table In Review at review/PR" "$CMD" '| Code review begins (Step 6) | `In Review` |'
+contains "UT9 interactive claim step present" "$CMD" '## Step 0.5c — Board status sync setup (interactive, best-effort)'
+contains "UT9 interactive stop sets Blocked" "$CMD" 'Any non-Foundry stop reached after `BOARD_SYNC=interactive`'
 contains "UT9 OD1 close ready PR on land failure" "$CMD" 'close the PR (OD1'
 hook_near "UT9 E23 hook adjacent to land failure" 'Result hook (E23)' 'Land failed:'
 contains "UT9 E17-F success hook" "$CMD" 'Result hook (E17-F)'

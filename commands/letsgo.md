@@ -109,9 +109,9 @@ additionally executes the Foundry Stop Protocol.
 - **MERGE_MODE**: the token immediately after `--merge-mode` if present, else `auto`. Valid values: `auto`, `direct`. If absent, empty, flag-like, or invalid:
   📄 **Result hook (E18):** before this stop, write `specs/issue-ISSUE_KEY-result.json` per §Step R with `outcome="stopped"`, `stage="spec"`, `reason="--merge-mode requires auto or direct"`, `branch=""`, `pipeline` omitted.
   Print `❌ --merge-mode requires auto or direct (e.g. --merge-mode auto).` and STOP (hard stop, headless-safe; do not consume the flag-like token).
-- **FOUNDRY_MODE**: `true` if and only if HEADLESS is `true` AND BASE is not `null`; else `false`. Activates Steps 0.6/0.7/0.1-F/0.8, the Push Protocol, Step 8e-L, and the Foundry Stop Protocol. Any other combination takes the interactive path, byte-for-byte unchanged.
+- **FOUNDRY_MODE**: `true` if and only if HEADLESS is `true` AND BASE is not `null`; else `false`. Activates Steps 0.6/0.7/0.1-F/0.8, the Push Protocol, Step 8e-L, and the Foundry Stop Protocol. Any other combination takes the interactive path, unchanged except for the best-effort board status sync (Step 0.5c). `BOARD_SYNC` = `foundry` when FOUNDRY_MODE is `true`, else `interactive` when a numeric issue resolves on a linked board, else `off`.
 
-**Load skill (AC1):** Foundry mode loads the shared surface:
+**Load skill (AC1):** both board-sync paths (Foundry and interactive) load the shared surface:
 ```
 Load skill: foundry-headless-contract
 ```
@@ -124,6 +124,7 @@ If the first token matches `^[0-9]+$`, treat it as a GitHub issue: **ISSUE_NUMBE
 ```bash
 gh issue view <ISSUE_NUMBER> --json number,title,body,url,state
 ```
+Capture **ISSUE_URL** from the returned `url` field (blank for non-numeric runs).
 - Unauthenticated/failure:
 📄 **Result hook (E2):** before this stop, write `specs/issue-ISSUE_KEY-result.json` per §Step R with `outcome="stopped"`, `stage="spec"`, `reason="Could not fetch GitHub issue"`.
 Stop and print:
@@ -165,6 +166,31 @@ Banner:
 🚀 /letsgo issue-ISSUE_KEY | quick=QUICK_MODE headless=HEADLESS base=BASE_EFFECTIVE foundry=FOUNDRY_MODE merge-mode=MERGE_MODE spec-turns=MAX_SPEC_TURNS impl-passes=MAX_IMPL_PASSES fix-passes=MAX_FIX_PASSES auto-commit=AUTO_COMMIT risk-budget=RISK_BUDGET strict-tests=STRICT_TESTS make-ci=MAKE_CI spec-confidence=SPEC_CONFIDENCE
 ```
 
+## Step 0.5c — Board status sync setup (interactive, best-effort)
+
+Runs when FOUNDRY_MODE is `false` and Step 0.5 resolved a numeric GitHub issue. Sets `BOARD_SYNC` and claims `In Progress`; it never stops the pipeline.
+
+1. Derive `GH_OWNER`/`GH_REPO` from `git remote get-url origin`. No GitHub origin ⇒ `BOARD_SYNC=off`.
+2. Run surface op **F1** (project discovery). Exactly one project ⇒ bind PROJECT_NUMBER/PROJECT_OWNER and continue; zero, ≥2, or any error ⇒ `BOARD_SYNC=off` and print `ℹ️  Board sync disabled (no single linked project).`
+3. Run surface op **F2** with `$TARGET_STATUS` = `In Progress`. Any `F2_*` failure ⇒ `BOARD_SYNC=off`; print `ℹ️  Board sync disabled (status write unavailable).` and continue.
+4. `BOARD_SYNC=interactive` on success. Non-numeric issue, FOUNDRY_MODE `true`, or no issue ⇒ `BOARD_SYNC=off` (Foundry claims in Step 0.7).
+
+### Board status by phase
+
+| Pipeline phase | Status | Where |
+|----------------|--------|-------|
+| Run starts (item already in intake `To Do`/`Backlog`/`Todo`) | `In Progress` | Foundry Step 0.7; interactive Step 0.5c |
+| Code review begins (Step 6) | `In Review` | surface op F2 (best-effort) |
+| PR opened / land success (Step 8e / Step 8e-L) | `In Review` | surface op F2 (no-op if already) |
+| Any post-claim stop | `Blocked` | Foundry Stop Protocol; interactive standing rule |
+| Success terminal state | leave `In Review` | `/letsgo` never writes `Ready` or `Integrated` |
+
+**Never write `Ready`** (brainstorm-owned) **or `Integrated`** (host-reconciler-owned). `In Review` is best-effort: if the option is missing (`F2_OPTION_MISSING`), keep the item in `In Progress` and continue — never create the option.
+
+### Interactive board stop (standing rule)
+
+Any non-Foundry stop reached after `BOARD_SYNC=interactive` successfully claimed `In Progress` runs surface op **F2** with `$TARGET_STATUS` = `Blocked` before printing its stop message. Best-effort: a missing option or write failure is logged and does not change the stop. Stops before the claim (E1–E4) leave the status untouched. Foundry stops run the Foundry Stop Protocol instead — never both.
+
 ## Step 0.6 — Foundry preflight (fail closed)
 
 Runs ONLY when FOUNDRY_MODE is `true`, after the Step 0.5b banner and before Step 0.1. No write of any kind (branch, commit, push, board, spec) happens until this passes.
@@ -179,7 +205,7 @@ Unset ISSUE_NUMBER (file-path under FOUNDRY_MODE), failure, or timeout ⇒ E19.
 
 **F1 — project discovery:** exactly one node ⇒ bind PROJECT_NUMBER/PROJECT_OWNER (URL fallback). Zero or ≥2 ⇒ E19 (no writes, no `Blocked`).
 
-**F2 — field precheck:** `Status` must be a single-select with exact `In Progress` and `Blocked` (plus readable `Ready`/`Integrated`). Any missing field/option ⇒ E19. Never create or rename options (contrast: `/brainstorm` provisions interactively).
+**F2 — field precheck:** `Status` must be a single-select with exact `In Progress` and `Blocked` (plus readable `Ready`/`Integrated`). `In Review` is optional for phase tracking — never require it, never create it. Any missing required field/option ⇒ E19. Never create or rename options (contrast: `/brainstorm` provisions interactively).
 
 **Foundry fit:** the live body must contain `## Foundry fit` with the exact line `Fit: yes` (2026-10-28 contract). Missing or `Fit: no` ⇒ E19.
 
@@ -197,7 +223,7 @@ An unresolved blocker ⇒ E19. Every call is `timeout 120`; a timeout is that co
 ## Step 0.7 — Board claim (In Progress)
 
 Runs ONLY when FOUNDRY_MODE is `true`, immediately after Step 0.6 passes and before Step 0.1 — the claim is written before the first `git checkout -b`, commit, or push (AC2).
-Run surface op **F2** with `$TARGET_STATUS` = `In Progress` (exact, case-sensitive). **Never write `Ready` or `Integrated`** — `Ready` is /brainstorm-owned and `Integrated` is the host reconciler's; `Blocked` only via the Foundry Stop Protocol.
+Run surface op **F2** with `$TARGET_STATUS` = `In Progress` (exact, case-sensitive). Set `BOARD_SYNC=foundry`. **Never write `Ready` or `Integrated`** — `Ready` is /brainstorm-owned and `Integrated` is the host reconciler's; `In Review` on entering review (Step 6) and `Blocked` only via the Foundry Stop Protocol.
 
 On write error or timeout ⇒ 📄 **Result hook (E20):** before this stop, write `specs/issue-ISSUE_KEY-result.json` per §Step R with `outcome="stopped"`, `stage="spec"`, `reason="Board claim failed: <error>"`, `branch=""`, `pr_url=""`, `pipeline` omitted — then the Foundry Stop Protocol (its `Blocked` attempt still runs where the board is reachable).
 
@@ -211,7 +237,7 @@ Every Foundry-mode stop from Step 0.6 onward executes this protocol, in order. I
 4. **Board release** — set the item to `Blocked` (surface op **F2** with `$TARGET_STATUS` = `Blocked`). If PROJECT_NUMBER/PROJECT_OWNER were never resolved or the write fails, record the error and continue — never abort mid-stop.
 5. **Stop message** — print the distinct Foundry anchor: post-mutex stops print `Foundry mode: stopping, closing the draft PR and marking the issue as Blocked.`; pre-mutex stops print `Foundry mode: stopping and marking the issue as Blocked.` — then STOP. These strings replace the interactive/headless stop shapes; frozen anchors keep their occurrence counts.
 
-The board is left `In Progress` on success — `/letsgo` never writes `Integrated` (the reconciler observes the merge and owns that transition).
+The board is left `In Review` on success — `/letsgo` never writes `Integrated` (the reconciler observes the merge and owns that transition).
 
 ### Step 0.1 — Create feature branch up front
 
@@ -549,6 +575,8 @@ Still failing:
 
 Three independent axes (Bugs, Standards, Spec), dispatched in parallel in Step 7a; findings are never reranked across axes.
 
+🔄 **Board sync:** if `BOARD_SYNC` is `foundry` or `interactive`, run surface op **F2** with `$TARGET_STATUS` = `In Review` (best-effort; `F2_OPTION_MISSING` keeps `In Progress`; never stop).
+
 Collect the diff:
 - **BASE set** (`BASE_REF=origin/<base>` from Step 0.1):
   ```bash
@@ -782,6 +810,8 @@ Write `pr-description.md` in the repo root. Never commit it.
 
 ### 8e — Create the PR
 
+🔄 **Board sync:** when `BOARD_SYNC=interactive`, run surface op **F2** with `$TARGET_STATUS` = `In Review` before creating the PR (best-effort; `F2_OPTION_MISSING` keeps `In Progress`; never stop). Foundry mode syncs in Step 8e-L.
+
 - **When FOUNDRY_MODE is `true`** — skip the create calls below: the mutex PR from
   Step 0.8 is the PR; proceed to Step 8e-L.
 - **When BASE is set** (pass the bare branch name — gh resolves the PR target
@@ -816,8 +846,9 @@ Runs ONLY when FOUNDRY_MODE is `true`, after Step 8d wrote `pr-description.md` a
 3. Exactly one merge strategy by MERGE_MODE — never compose squash/rebase variants, never retry a failed merge with a different strategy:
    - `--merge-mode auto` (default): `timeout 120 gh pr merge "$PR_NUMBER" --auto --merge`
    - `--merge-mode direct`: `timeout 120 gh pr merge "$PR_NUMBER" --merge`
+4. 🔄 **Board sync:** run surface op **F2** with `$TARGET_STATUS` = `In Review` (best-effort; no-op if Step 6 already wrote it; `F2_OPTION_MISSING` keeps `In Progress`).
 
-The board stays `In Progress` — the host reconciler owns `Integrated` and merge truth; `/letsgo` never writes either. Never add a `Closes: #N` trailer (merges target the base branch, not the default branch).
+The board is left `In Review` on success — the host reconciler owns `Integrated` and merge truth; `/letsgo` never writes either. Never add a `Closes: #N` trailer (merges target the base branch, not the default branch).
 
 Any edit/ready/merge failure or timeout ⇒ 📄 **Result hook (E23):** before this stop, write `specs/issue-ISSUE_KEY-result.json` per §Step R with `outcome="stopped"`, `stage="pr"`, `reason="Land failed: <error>"`, `branch=FEATURE_BRANCH`, `pr_url=PR_URL` — then the Foundry Stop Protocol: close the PR (OD1 — a lingering open PR holds the mutex) and set `Blocked`.
 
@@ -848,7 +879,7 @@ Print a summary of the whole run:
   Base:          <BASE_EFFECTIVE — e.g. ai/integration, or default(origin/HEAD) when --base was omitted>
   PR:            <URL returned by gh pr create>
   Result:        specs/issue-ISSUE_KEY-result.json (outcome=pr_opened, stage=pr)
-  Foundry: preflight=passed claim=In Progress mutex=<PR_URL or resumed> land=<armed | direct> (Foundry runs only)
+  Foundry: preflight=passed claim=In Progress mutex=<PR_URL or resumed> land=<armed | direct> exit=In Review (Foundry runs only)
 
 See specs/issue-ISSUE_KEY-progress.md for the full audit trail.
 ```

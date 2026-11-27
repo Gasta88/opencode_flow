@@ -81,6 +81,8 @@ contains "UT5 no-op success rule (current == target)" "$SKILL" 'no-op success'
 contains "UT5 never field-create rule" "$SKILL" 'Never `field-create`'
 contains "UT5 never Ready/Integrated rule" "$SKILL" 'Never write `Ready` or `Integrated`'
 contains "UT5 exact case-sensitive rule" "$SKILL" 'exact, case-sensitive'
+contains "UT5 F2 In Review allowed" "$SKILL" '`In Progress`, `In Review`, or `Blocked`'
+contains "UT5 In Review optional/degrade rule" "$SKILL" '`In Review` is optional'
 
 printf '\n=== Sub-task 3 — F3 result-comment upsert (seam S1) ===\n'
 
@@ -103,7 +105,8 @@ contains "UT7 gh api * allowlist pattern" "$SKILL" '"gh api *": allow'
 
 # UT8 — runbook pins
 contains "UT8 ## Runbook heading" "$SKILL" '## Runbook'
-contains "UT8 ownership table In Progress/Blocked" "$SKILL" 'Command lifecycle via F2'
+contains "UT8 ownership table In Progress/In Review/Blocked" "$SKILL" 'Command lifecycle via F2'
+contains "UT8 ownership table lists In Review" "$SKILL" '`In Progress` / `In Review` / `Blocked`'
 contains "UT8 ownership table Ready /brainstorm" "$SKILL" '/brainstorm'
 contains "UT8 ownership table Integrated host reconciler" "$SKILL" 'Host reconciler'
 contains "UT8 ownership table result comment via F3" "$SKILL" 'Command via F3'

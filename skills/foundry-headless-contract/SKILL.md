@@ -41,7 +41,7 @@ timeout 120 gh api graphql -f query='{ repository(owner:"'"$GH_OWNER"'", name:"'
 
 ## F2 — Status write (precheck → read → no-op or write)
 
-**Input:** `$PROJECT_NUMBER`, `$PROJECT_OWNER`, `$GH_OWNER`, `$GH_REPO`, `$GH_ISSUE_NUMBER`, `$ISSUE_URL`, `$TARGET_STATUS` (callers pass exactly `In Progress` or `Blocked`)
+**Input:** `$PROJECT_NUMBER`, `$PROJECT_OWNER`, `$GH_OWNER`, `$GH_REPO`, `$GH_ISSUE_NUMBER`, `$ISSUE_URL`, `$TARGET_STATUS` (callers pass exactly `In Progress`, `In Review`, or `Blocked`)
 
 ### Precheck — field-list
 
@@ -53,6 +53,7 @@ timeout 120 gh project field-list "$PROJECT_NUMBER" --owner "$PROJECT_OWNER" --f
 
 - `Status` must exist as a single-select containing the **exact, case-sensitive** option `$TARGET_STATUS`.
 - Missing option ⇒ `F2_OPTION_MISSING` (clear failure, zero writes).
+- `In Review` is optional: a caller writing `In Review` treats `F2_OPTION_MISSING` as non-fatal and keeps the item in its current status (`In Progress`). `In Progress`/`Blocked` keep their existing hard-stop semantics.
 - Never `field-create`, never rename, never add options.
 
 ### Read current value
@@ -140,7 +141,7 @@ permission:
 
 | Write | Owner | Notes |
 |-------|-------|-------|
-| `Status` = `In Progress` / `Blocked` | Command lifecycle via F2 | `/letsgo` lifecycle |
+| `Status` = `In Progress` / `In Review` / `Blocked` | Command lifecycle via F2 | `/letsgo` lifecycle |
 | `Status` = `Ready` | `/brainstorm` | Surface never writes it |
 | `Status` = `Integrated` | Host reconciler | Surface never writes it |
 | Result comment (`<!-- opencode-flow:result -->`) | Command via F3 | Independent of board state |

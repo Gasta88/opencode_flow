@@ -211,10 +211,11 @@ gh project field-list PROJECT_NUMBER --owner PROJECT_OWNER --format json
 ```bash
 gh project field-create PROJECT_NUMBER --owner PROJECT_OWNER \
   --name "Status" --data-type SINGLE_SELECT \
-  --single-select-options "To Do,Ready,In Progress,Blocked,Integrated,Done,Won't Do"
+  --single-select-options "To Do,Ready,In Progress,In Review,Blocked,Integrated,Done,Won't Do"
 ```
 - **Existing project, no `Status`** → warn the board is not Foundry-ready; ask to create it (same command). No → FOUNDRY_AVAILABLE=false, continue.
 - **Missing required options** → print the missing names and ask to add them via `updateProjectV2Field`, passing every existing option (with `id`) plus the missing ones (no `id`). Never rename or delete without consent.
+- **Missing `In Review`** (existing board) → recommend it for `/letsgo` phase tracking and ask to add it via `updateProjectV2Field` (pass every existing option, plus `In Review` with no `id`). Declined → continue; `/letsgo` keeps items in `In Progress` when the option is absent. `In Review` is not required for Foundry availability.
 - **Declined or unrepairable** → FOUNDRY_AVAILABLE=false, keep publishing, report that candidates stay in intake.
 
 **INTAKE_STATUS** = first existing option named `Backlog`, `To Do`, or `Todo` (case-insensitive), else the field's default/first option.
@@ -346,8 +347,8 @@ Print:
     gh project item-edit PROJECT_NUMBER --owner PROJECT_OWNER \
       --url <issue-url> --field "Status" --value "Ready"
 
-  Do not set human-lane items to Blocked — it is reserved for Foundry business
-  failures — or In Progress; recovery treats it as an interrupted cycle.
+  Do not set human-lane items to In Progress or In Review — /letsgo owns those
+  transitions — or to Blocked; /letsgo sets Blocked when a pipeline run stops.
 
   Next: run /letsgo <N> on a human-lane issue, or let the Foundry pick up the
   Ready queue. Use /analyze-issue <N> instead if you only want the spec.
