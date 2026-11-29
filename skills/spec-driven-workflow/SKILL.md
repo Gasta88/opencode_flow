@@ -102,6 +102,7 @@ Do not create `specs/decisions.md`. Do not use `DEC-NNN` identifiers. The repo-r
 - `/letsgo` review loop: three parallel reviewers → `code-review-filter` (per-axis, no rerank) → `code-fixer` (bugs/standards) / `spec-implementer` (spec), `--max-fix-passes` (3); unresolved → ask human (headless: stop, no PR).
 - `/implement-spec --max-parallel N`: ready-frontier waves of pairwise-disjoint `Files` sets; `/implement-loop` and `/letsgo` stay sequential.
 - Test gate (`/letsgo`): after implementation, before review; `--strict-tests` (default headless) stops on failure, else logs; post-review re-run catches regressions.
+- `/letsgo` auto-resumes a valid stopped state at `dod`/`tests`/`review`/`pr`; `--fresh`/`--resume` override.
 
 ---
 

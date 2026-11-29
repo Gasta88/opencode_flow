@@ -1,67 +1,60 @@
 # OpenCode Flow
 
-A structured, spec-driven AI development workflow for OpenCode — an interactive CLI coding assistant. This repository provides custom agents, commands, and a skill that together enable a disciplined engineering process: from light spec files to implementation, adversarial code review, PR creation, and async handovers.
+A structured, spec-driven AI development workflow for OpenCode: custom agents, commands, and skills that carry a change from light spec to implementation, adversarial review, and a PR.
 
 ## Overview
 
-OpenCode Flow enforces a **spec-before-code** methodology. Instead of jumping straight into implementation, every change starts as a light spec file that gets analyzed, structured into a full implementation plan, and then executed by specialized AI subagents. The workflow is designed to reduce hallucination, maintain context across sessions, and produce high-quality, reviewable code.
+**Spec before code.** Every change starts as a light spec, becomes a structured implementation plan, then runs through specialized subagents. This reduces hallucination, preserves context across sessions, and keeps code reviewable.
 
 ## Architecture
 
 ### Agents (`agents/`)
-Specialized AI subagents: `spec-analyst` / `spec-analyst-quick` (spec generation), `spec-implementer` (implementation, red-green TDD at declared seams), `code-reviewer` (bugs axis) / `standards-reviewer` (standards axis) / `spec-fidelity-reviewer` (spec axis) / `code-review-filter` / `code-fixer` (three-axis review + remediation), `dod-evaluator` (DoD gate), `spec-conflict-checker` (pre-flight checks), `external-scout` (dependency docs).
-
+`spec-analyst` / `spec-analyst-quick` (specs), `spec-implementer` (red-green TDD at declared seams), `code-reviewer` / `standards-reviewer` / `spec-fidelity-reviewer` (three review axes), `code-review-filter`, `code-fixer`, `dod-evaluator`, `spec-conflict-checker`, `external-scout`.
 ### Commands (`commands/`)
-User-invokable workflows: `/brainstorm` (Notion brief → aligned vision → light GitHub issues on a Project board, routed to the Foundry or the human lane), `/analyze-issue` (spec generation, add `--quick` for minor changes), `/review-spec` (human approval gate, skipped for `--quick`), `/implement-spec` (task-graph implementation with parallel frontier waves via `--max-parallel`), `/implement-loop` (DoD-gated loop, full specs only), `/review-code` (three-axis review — bugs / standards / spec fidelity — + fix loop), `/review-pr` (bounded repair loop for red Foundry PRs: gate, poll checks, merge on green, diagnose+fix on red up to --max-attempts, mark Blocked via Foundry surface), `/create-pr` (zero-prompt structured PR with an auto-derived title: Summary visual, Evidence, Merge Danger), `/handover` (async handover doc), `/retro` (post-session environment audit), `/letsgo` (full pipeline end-to-end).
-
+`/brainstorm` (Notion brief → light GitHub issues on a Project board, routed Foundry/human), `/analyze-issue` (`--quick` for minor changes), `/review-spec`, `/implement-spec` (`--max-parallel` waves), `/implement-loop`, `/review-code` (three axes + fix loop), `/review-pr` (bounded repair of red Foundry PRs), `/create-pr`, `/handover`, `/retro`, `/letsgo` (full pipeline).
 ### Skills (`skills/`)
-`spec-driven-workflow`: 3-file persistence pattern, spec lifecycle rules, decision escalation.
-`debugging-and-error-recovery`: six-phase diagnosis loop (feedback loop first), stop-the-line, 3-strike escalation.
-
+`spec-driven-workflow` (3-file pattern, lifecycle, decision escalation); `debugging-and-error-recovery` (six-phase diagnosis, stop-the-line, 3-strike escalation).
 ## Workflow
 
-**Project pipeline (`/brainstorm`):**
+**Project pipeline:**
 ```
-Notion brief → /brainstorm → grilling rounds → vertical slices → Foundry/human routing → GitHub issues + primed Project board
+Notion brief → /brainstorm → grilling rounds → vertical slices → Foundry/human routing → GitHub issues + primed board
 ```
-Each issue is deliberately light — user story, goal, constraints, acceptance criteria, and a `## Foundry fit` block only. `Ready` is reserved for slices that are Foundry-fit, unblocked, have all prerequisites met, and were confirmed by the user; every other slice starts in the board's intake status. The deep specification is generated per issue later, on demand, by `/analyze-issue <N>` or `/letsgo <N>`. Run `/letsgo` on human-lane issues; the Foundry picks up the `Ready` queue.
+Issues stay light (user story, goal, constraints, acceptance criteria, `## Foundry fit`). `Ready` is reserved for Foundry-fit, unblocked, prerequisite-satisfied, user-confirmed slices; everything else starts in intake. The deep spec is generated later by `/analyze-issue <N>` or `/letsgo <N>`.
 
 **Manual pipeline:**
 ```
 Light Spec → /analyze-issue → [spec files] → /review-spec → /implement-spec or /implement-loop → Code + tests → /review-code → /create-pr → PR
 ```
 
-**One-shot (`/letsgo`):** runs the entire pipeline end-to-end:
-```
-1. Analyze → 2. Auto-resolve spec conflicts (human escalation if unresolved after 3 turns) → 3. Implement (DoD loop for full specs) → 4. Test gate → 5. Adversarial review + remediation loop → 6. PR
-```
-A human is only interrupted when automation cannot resolve something — unresolved spec conflicts, critical DoD failures, or residual review findings. When run against a numeric GitHub issue on a linked Project board, `/letsgo` mirrors its phase onto the item: `In Progress` at the start, `In Review` when code review/PR begin, and `Blocked` if a run stops (best-effort; no board or no `In Review` option degrades silently). See `commands/letsgo.md` for details.
+**One-shot (`/letsgo`):** analyze → auto-resolve spec conflicts → implement (DoD loop) → test gate → adversarial review + remediation → PR. Humans are interrupted only for unresolved spec conflicts, critical DoD failures, or residual review findings. On a numeric GitHub issue with a linked board, `/letsgo` mirrors `In Progress` → `In Review` → `Blocked` (best-effort). See `commands/letsgo.md`.
 
-**Foundry mode (`/letsgo <N> --headless --base <branch> [--quick] [--merge-mode auto|direct]`):** when BOTH `--headless` and `--base` are present, `/letsgo` runs the Code Foundry lifecycle end-to-end: a fail-closed preflight on the live issue body (`## Foundry fit` must say `Fit: yes`; `## Blocked by` refs resolve against GitHub state or same-repo board `Integrated`), a Project board claim (`In Progress`) before any branch/commit/push, a `feat/<N>-<14-digit-timestamp>` branch from `origin/<base>` with resume-detection (never a second PR), a draft-PR mutex created before the first implementation commit, scan-before-every-push checkpoint pushes (never force), and a land path that updates the PR body, marks it ready, and merges with exactly one strategy (`--merge-mode auto` arms `--auto --merge`; `direct` runs `--merge`). Every exit writes the frozen-schema `result.json` and upserts a single `<!-- opencode-flow:result -->` marker comment; the board moves `In Progress` → `In Review` at code review/land, any post-mutex stop closes the PR and marks the issue `Blocked`, and success leaves the item `In Review`. The board's `Integrated` status and merge truth belong to the host reconciler. Board writes and comment upserts use the shared surface `skills/foundry-headless-contract/SKILL.md` (operations F1–F4). The host reconciler ticks `/review-pr <PR> --base <branch> [--merge-mode auto|direct] [--max-attempts N]` on open non-draft Foundry PRs with failing checks — a bounded governor that polls checks by bucket state, merges on green, diagnoses+fixes on red up to --max-attempts, then marks the issue `Blocked` via F2/F3; the PR stays OPEN for the reconciler to own the mutex. Verify with `bash tests/verify-foundry-surface.sh && bash tests/verify-letsgo-foundry.sh && bash tests/verify-letsgo-base.sh && bash tests/verify-letsgo-result.sh && bash tests/verify-review-pr.sh`.
+**Foundry mode (`/letsgo <N> --headless --base <branch> [...]`):** requires BOTH `--headless` and `--base`. Runs the Code Foundry lifecycle: fail-closed preflight on the live issue body (`Fit: yes`, resolved `## Blocked by`), board claim `In Progress`, `feat/<N>-<timestamp>` branch from `origin/<base>` with resume detection (never a second PR), a draft-PR mutex before the first commit, checkpoint pushes (never force), and a land path (body → ready → one merge strategy). Every exit writes the frozen-schema `result.json` and one marker comment; a post-mutex stop leaves the draft PR open (auto-merge disarmed) and marks the issue `Blocked`; success leaves it `In Review`. `Integrated` and merge truth belong to the host reconciler, which ticks `/review-pr <PR> --base <branch> [--merge-mode auto|direct] [--max-attempts N]` on open non-draft PRs with failing checks. Board writes use `skills/foundry-headless-contract/SKILL.md` (F1–F4). Verify: `bash tests/verify-letsgo-resume.sh && bash tests/verify-context-budget.sh && bash tests/verify-foundry-surface.sh && bash tests/verify-letsgo-foundry.sh && bash tests/verify-letsgo-base.sh && bash tests/verify-letsgo-result.sh && bash tests/verify-review-pr.sh`.
 
 ## The 3-File Pattern
 
-Every issue generates exactly three files in `specs/`:
-
 | File | Purpose |
 |------|---------|
-| `issue-{KEY}-findings.md` | Verbatim light spec content + raw codebase notes |
-| `issue-{KEY}-progress.md` | Phase checkboxes, implementation progress, and error log |
-| `issue-{KEY}-spec.md` | Structured implementation spec with requirements, technical details, test strategy, and definition of done |
+| `issue-{KEY}-findings.md` | Verbatim light spec + raw codebase notes |
+| `issue-{KEY}-progress.md` | Phase checkboxes, implementation progress, error log |
+| `issue-{KEY}-spec.md` | Requirements, technical details, test strategy, DoD |
 
 ## Getting Started
 
-1. Install [OpenCode](https://opencode.ai)
-2. Copy this repository's contents into your OpenCode configuration directory
-3. Add `specs/*-extdocs.md` to `.gitignore`
-4. Start a project with `/brainstorm <notion-url>`, or create a light spec (e.g. `specs/FEAT-123.md`), or pass a GitHub issue number directly
-5. Run `/analyze-issue specs/FEAT-123.md` (or `/letsgo 123` for the full pipeline)
+1. Install [OpenCode](https://opencode.ai).
+2. Copy this repository into your OpenCode configuration directory.
+3. Add `specs/*-extdocs.md` to `.gitignore`.
+4. Start with `/brainstorm <notion-url>`, a light spec (e.g. `specs/FEAT-123.md`), or a GitHub issue number.
+5. Run `/analyze-issue specs/FEAT-123.md` (or `/letsgo 123` / `/letsgo #123`).
 
 ### Notion Projects
 
-`/brainstorm <notion-url>` reads a Notion project brief, interviews you in rounds until the vision is unambiguous, breaks it into vertical slices, routes each slice to the Foundry or the human lane, and publishes it as a light GitHub issue on a Project board — creating and linking the board if the repository has none. Requires the Notion MCP server and `gh auth login` with the `project` scope. The vision and its rationale persist to Engram when available; the command writes no files under `specs/`. Foundry-fit issues are self-contained (a short vision excerpt is inlined in `## Context`) because the Foundry sandbox cannot reach Engram. `Ready` is set only for confirmed, unblocked, `Fit: yes` slices; all others land in the intake status. Run `/letsgo <N>` on human-lane issues, and let the Foundry pick up the `Ready` queue.
+`/brainstorm <notion-url>` reads a brief, interviews until the vision is unambiguous, cuts vertical slices, routes each to the Foundry or human lane, and publishes light issues on a Project board (creating/linking it if absent). Requires the Notion MCP server and `gh auth login` with `project` scope. Vision persists to Engram when available; Foundry-fit bodies stay self-contained. `Ready` is set only for confirmed, unblocked, `Fit: yes` slices; all others land in intake.
 
 ### GitHub Issue Numbers
 
-Pass a bare number to `/analyze-issue` or `/letsgo` (e.g. `/letsgo 123`). The command fetches the issue via `gh` CLI and materializes it as `specs/123.md`. Requires `gh auth login`. A numeric first argument is always a GitHub issue, never a manual KEY. `/brainstorm` does not take a number — it takes a Notion URL. See `AGENTS.md` Rule 1 for details.
+Pass a bare number or `#N` to `/analyze-issue` or `/letsgo` (e.g. `/letsgo 123` or `/letsgo #123`). The command fetches the issue via `gh` and materializes `specs/123.md`; requires `gh auth login`. A numeric first argument is always a GitHub issue, never a manual KEY. `/brainstorm` takes a Notion URL, not a number (see `AGENTS.md` Rule 1).
 
+### Resuming a run
+
+Re-triggering `/letsgo` auto-resumes a stopped run at `dod`, `tests`, `review`, or `pr` from the same workspace (`specs/issue-{KEY}-result.json` + the `## Pipeline State` block in `progress.md`; both git-ignored). `--fresh` restarts from Step 1 and refuses to open a duplicate PR; `--resume` errors when no valid state exists. Post-mutex Foundry stops leave the draft PR open and mark the issue `Blocked` so the next run can adopt it.

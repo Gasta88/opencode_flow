@@ -35,7 +35,7 @@
 #         no spec files written; board `Blocked`; one comment; result.json
 #         outcome=stopped stage=spec.
 #   E2E3  Forced headless stop after the mutex (seed a red test under
-#         --strict-tests): draft PR closed, board `Blocked`, comment updated,
+#         --strict-tests): draft PR left open (auto-merge disarmed), board `Blocked`, comment updated,
 #         result.json written before the stop message.
 #   E2E4  Idempotent re-entry after the E2E3 blocker is resolved: second run
 #         finds the existing PR/branch, never opens a second PR, never
@@ -166,9 +166,10 @@ hook_near "UT4 E20 hook adjacent to the board claim failure" 'Result hook (E20)'
 
 # Foundry Stop Protocol — single definition, distinct anchors (anchor budget)
 contains "FSP single-definition heading" "$CMD" '## Foundry Stop Protocol (single definition)'
-contains "FSP canonical post-mutex anchor" "$CMD" 'Foundry mode: stopping, closing the draft PR and marking the issue as Blocked.'
+contains "FSP canonical post-mutex anchor" "$CMD" 'Foundry mode: stopping, leaving the draft PR open and marking the issue as Blocked.'
 contains "FSP pre-mutex distinct anchor" "$CMD" 'Foundry mode: stopping and marking the issue as Blocked.'
-contains "FSP close PR if exists" "$CMD" 'timeout 120 gh pr close "$PR_NUMBER"'
+contains "FSP leave-open keeps draft" "$CMD" 'timeout 120 gh pr ready "$PR_NUMBER" --undo'
+contains "FSP leave-open disarms auto-merge" "$CMD" 'timeout 120 gh pr merge "$PR_NUMBER" --disable-auto'
 contains "FSP board release is best-effort" "$CMD" 'record the error and continue — never abort mid-stop'
 # UT12 (band 1) — timeout bound on the preflight/claim network calls
 contains "UT12 timeout bound on live-body read" "$CMD" 'timeout 120 gh issue view <ISSUE_NUMBER> --json body'
@@ -328,7 +329,7 @@ contains "UT9 board left In Review on success" "$CMD" 'The board is left `In Rev
 contains "UT9 phase table In Review at review/PR" "$CMD" '| Code review begins (Step 6) | `In Review` |'
 contains "UT9 interactive claim step present" "$CMD" '## Step 0.5c — Board status sync setup (interactive, best-effort)'
 contains "UT9 interactive stop sets Blocked" "$CMD" 'Any non-Foundry stop reached after `BOARD_SYNC=interactive`'
-contains "UT9 OD1 close ready PR on land failure" "$CMD" 'close the PR (OD1'
+contains "UT9 OD1 leave PR open on land failure" "$CMD" 'leave the PR open as a draft (OD1 superseded'
 hook_near "UT9 E23 hook adjacent to land failure" 'Result hook (E23)' 'Land failed:'
 contains "UT9 E17-F success hook" "$CMD" 'Result hook (E17-F)'
 # negative scans: no composed squash/rebase on any merge line; no Closes # trailer
@@ -453,7 +454,7 @@ contains "UT12 timeout bound on graphql calls" "$SKILL" 'timeout 120 gh api grap
 contains "UT12 timeout bound on comment mirror" "$SKILL" 'timeout 120 gh api "repos'
 contains "UT12 timeout bound on land edits" "$CMD" 'timeout 120 gh pr edit'
 contains "UT12 timeout bound on merge" "$CMD" 'timeout 120 gh pr merge'
-contains "UT12 timeout bound on pr close" "$CMD" 'timeout 120 gh pr close'
+contains "UT12 timeout bound on pr draft restore" "$CMD" 'timeout 120 gh pr ready'
 contains "UT12 gtimeout fallback note" "$CMD" 'gtimeout 120'
 
 printf '\n=== Sub-task 5 — new-exit fixtures + comment template (seam S3) ===\n'

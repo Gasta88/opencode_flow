@@ -16,8 +16,8 @@ Dispatch a spec-analysis task. Do not analyse the issue yourself — delegate to
 
 ## Step 1.5 — GitHub issue detection & materialize
 
-If the first token matches `^[0-9]+$`, treat it as a GitHub issue:
-- **ISSUE_NUMBER** = first token; **ISSUE_KEY** = its string; **FILE_PATH** = `specs/{ISSUE_KEY}.md`.
+If the first token matches `^#?[0-9]+$`, treat it as a GitHub issue:
+- **ISSUE_NUMBER** = first token with one leading `#` stripped; **ISSUE_KEY** = its string; **FILE_PATH** = `specs/{ISSUE_KEY}.md`.
 
 ```bash
 gh issue view <ISSUE_NUMBER> --json number,title,body,url,state
