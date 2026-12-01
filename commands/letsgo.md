@@ -131,6 +131,7 @@ Any non-Foundry stop reached after `BOARD_SYNC=interactive` claimed `In Progress
 
 ## Step 0.6 — Foundry preflight (fail closed)
 Runs ONLY in FOUNDRY_MODE after 0.5b; no write until pass.
+0. **Repo coordinates:** derive `GH_OWNER`/`GH_REPO` from `git remote get-url origin` (Step 0.5c does this for interactive mode and is skipped here); no GitHub origin or parse failure ⇒ E19. F1/F2/F3 depend on both variables.
 📄 **Result hook (E19):** write `result.json` (§Step R): `outcome="stopped"`, `stage="spec"`, `reason="Foundry preflight failed: <specific>"`, `branch=""`, `pr_url=""`, `pipeline` omitted — then the Foundry Stop Protocol (pre-mutex: no PR, no close).
 **Live body (OD3):** parse the LIVE GitHub issue body, never the possibly-stale materialized file: `timeout 120 gh issue view <ISSUE_NUMBER> --json body --jq '.body'`. Unset ISSUE_NUMBER/failure/timeout ⇒ E19.
 - **F1:** exactly one project ⇒ bind PROJECT_NUMBER/PROJECT_OWNER; zero/≥2 ⇒ E19 (no writes, no `Blocked`).
@@ -180,11 +181,11 @@ gh pr list --state all --json number,url,state,isDraft,baseRefName,headRefName -
 ```
 One `OPEN` ⇒ adopt; one `CLOSED` ⇒ `timeout 120 gh pr reopen "$PR_NUMBER"` then adopt (failure ⇒ E27); 0/≥2 ⇒ E21 (E24 with `--resume`). Set FEATURE_BRANCH/PR_NUMBER/PR_URL; skip 0.8.
 - else equals BASE_BRANCH ⇒ create as above (`feat/<N>-...`); verify `git merge-base HEAD $BASE_REF` must equal `$(git rev-parse $BASE_REF)` (else E21).
-- else not BASE_BRANCH ⇒ RESUME_CHECK — never reuse it:
+- else not BASE_BRANCH ⇒ RESUME_CHECK — never reuse it, with one driver-created exception:
 ```bash
 gh pr list --state open --json number,url,headRefName,isDraft --jq '[.[] | select(.headRefName | test("^feat/<N>-[0-9]{14}$"))]'
 ```
-One match ⇒ adopt `headRefName`/`number`/`url`, then `timeout 120 git fetch origin $FEATURE_BRANCH && timeout 120 git checkout $FEATURE_BRANCH`; skip 0.8. 0 or ≥2 matches ⇒ E21 fail-closed.
+One match ⇒ adopt `headRefName`/`number`/`url`, then `timeout 120 git fetch origin $FEATURE_BRANCH && timeout 120 git checkout $FEATURE_BRANCH`; skip 0.8. 0 or ≥2 matches ⇒ E21 fail-closed, except the one driver-created case: zero matches when the current branch is exactly `feat/<N>` (no timestamp) — the host driver creates it fresh from `origin/<BASE>` under its dispatch lock and never reuses it — verify `test "$(git merge-base HEAD $BASE_REF)" = "$(git rev-parse $BASE_REF)"`, then adopt it as FEATURE_BRANCH and continue to 0.8.
 📄 **Result hook (E21):** write `result.json` (§Step R): `outcome="stopped"`, `stage="spec"`, `reason="Branch safety stop: non-base branch not reused / resume ambiguity"`, `branch=""` (or FEATURE_BRANCH when create ran), `pr_url=""`, `pipeline` omitted — then the Foundry Stop Protocol (pre-mutex: comment + `Blocked`).
 📄 **Result hook (E27):** if `gh pr reopen` fails, write `outcome="stopped"`, `stage="spec"`, `reason="Resume failed: could not reopen PR <url>: <error>"`, `branch=FEATURE_BRANCH`, `pr_url=PR_URL`, `pipeline` omitted — then the Foundry Stop Protocol (pre-mutex shape).
 **BASE null:**

@@ -27,6 +27,8 @@ timeout 120 gh pr view "$PR_REF" --json number,url,state,isDraft,baseRefName,hea
 timeout 120 gh repo view --json nameWithOwner
 ```
 
+Bind `GH_OWNER`/`GH_REPO` by splitting `nameWithOwner` on `/` (the Foundry surface F1–F3 requires both).
+
 Any failing row ⇒ `⏭️  review-pr: skipping PR <ref> — <reason>. No changes made.` STOP (zero writes):
 
 | Check | Pass |
