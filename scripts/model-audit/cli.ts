@@ -6,7 +6,9 @@ import { LLMStatsClient, redact, resolveApiKey } from "./llmstats.ts";
 import { buildNormalizer, paretoFrontier, recommend, scoreFor } from "./recommend.ts";
 import { writeReport } from "./report.ts";
 import type { FetchMeta, LLMStatsRankings, ModelRecord } from "./types.ts";
+import { loadUsageMix } from "./usage.ts";
 import { fetchZenCatalog } from "./zen.ts";
+import type { MixResolver } from "./pricing.ts";
 
 const SCRIPT_DIR = import.meta.dir;
 const CONFIG_PATH = join(SCRIPT_DIR, "config.yml");
@@ -34,6 +36,7 @@ interface ParsedArgs {
   allowStale: boolean;
   allowExperimental: boolean;
   zenOnly: boolean;
+  usageMix: string | null;
   formats: Set<string>;
   against: string | null;
   positional: string[];
@@ -48,6 +51,7 @@ function parseArgs(argv: string[]): ParsedArgs {
     allowStale: false,
     allowExperimental: false,
     zenOnly: false,
+    usageMix: null,
     formats: new Set(["md", "json", "csv"]),
     against: null,
     positional: [],
@@ -75,6 +79,9 @@ function parseArgs(argv: string[]): ParsedArgs {
         break;
       case "--against":
         parsed.against = argv[++index] ?? null;
+        break;
+      case "--usage-mix":
+        parsed.usageMix = argv[++index] ?? null;
         break;
       case "--format": {
         const value = argv[++index];
@@ -111,9 +118,15 @@ function help(): void {
 
 Usage:
   bun scripts/model-audit/cli.ts audit   [--root .] [--refresh] [--allow-stale]
-                                         [--allow-experimental] [--format md,json,csv]
+                                         [--allow-experimental] [--usage-mix <file>]
+                                         [--format md,json,csv]
   bun scripts/model-audit/cli.ts fetch   [--refresh] [--zen-only]
   bun scripts/model-audit/cli.ts compare <zen-id> [--against <zen-id>]
+
+Pricing:
+  --usage-mix <file>             Cache-aware token mix (codeburn "models --format json"
+                                 array, or { input, output, cacheRead, cacheWrite }).
+                                 Overrides config usage_mix for observed-cost pricing.
 
 Environment:
   LLM_STATS_API_KEY              required for audit/compare (not for fetch --zen-only)
@@ -129,6 +142,11 @@ function outDirFor(root: string): string {
   return process.env.MODEL_AUDIT_OUT_DIR
     ? resolve(process.env.MODEL_AUDIT_OUT_DIR)
     : join(root, "specs", "model-audit");
+}
+
+function mixResolverFor(parsed: ParsedArgs): MixResolver | undefined {
+  if (!parsed.usageMix) return undefined;
+  return loadUsageMix(parsed.usageMix) ?? undefined;
 }
 
 function missingKeyMessage(): string {
@@ -217,7 +235,7 @@ async function runAudit(parsed: ParsedArgs): Promise<number> {
   }
 
   const { client, catalog, rankings } = await fetchStats(parsed, outDir, fixturesDir, config, apiKey);
-  const records = buildRecords(zen.models, catalog, rankings, config.aliases, config);
+  const records = buildRecords(zen.models, catalog, rankings, config.aliases, config, mixResolverFor(parsed));
   const assets = recommend(inventory(root, config), records, config, {
     allowExperimental: parsed.allowExperimental,
   });
@@ -257,7 +275,7 @@ async function runFetch(parsed: ParsedArgs): Promise<number> {
   });
 
   if (parsed.zenOnly) {
-    const records = buildRecords(zen.models, [], {}, config.aliases, config);
+    const records = buildRecords(zen.models, [], {}, config.aliases, config, mixResolverFor(parsed));
     const meta = metaFor(parsed, zen, null, config, now);
     writeFetchMeta(outDir, meta);
     writeDataset(outDir, buildDataset({ assets: [], records, meta }), new Set(["json"]), records);
@@ -308,7 +326,7 @@ async function runCompare(parsed: ParsedArgs): Promise<number> {
   }
   const { config } = loadConfig(process.env.MODEL_AUDIT_CONFIG ?? CONFIG_PATH);
   const { catalog, rankings } = await fetchStats(parsed, outDir, fixturesDir, config, apiKey);
-  const records = buildRecords(zen.models, catalog, rankings, config.aliases, config);
+  const records = buildRecords(zen.models, catalog, rankings, config.aliases, config, mixResolverFor(parsed));
   const normalizer = buildNormalizer(records);
   const points = records
     .map((record) => ({ id: record.zen.id, quality: scoreFor(record, "balanced", normalizer), record }))

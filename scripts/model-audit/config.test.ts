@@ -58,6 +58,11 @@ describe("loadConfig", () => {
 max_premium: 0.5
 experimental:
   exclude: false
+usage_mix:
+  input: 1
+  output: 1
+  cache_read: 8
+  cache_write: 0
 axes:
   code: [custom-agent]
 `,
@@ -66,6 +71,7 @@ axes:
     expect(config.blendRatio).toBe(2);
     expect(config.maxPremium).toBe(0.5);
     expect(config.experimentalExclude).toBe(false);
+    expect(config.usageMix).toEqual({ input: 0.1, output: 0.1, cacheRead: 0.8, cacheWrite: 0 });
     expect(config.axes).toEqual({ code: ["custom-agent"] });
   });
 });

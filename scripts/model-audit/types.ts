@@ -1,5 +1,16 @@
 export type Stability = "stable" | "experimental";
 
+/**
+ * Fractions of total tokens attributable to each pricing bucket, normalized to
+ * sum to 1. Raw token counts may be passed to `normalizeMix` instead.
+ */
+export interface TokenMix {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
 export type Coverage = "full" | "partial" | "none";
 
 export type Verdict =
@@ -79,6 +90,7 @@ export interface ModelRecord {
   zen: ZenModel;
   llmStats: ModelMatch;
   blendedPrice: number;
+  priceMix?: TokenMix;
 }
 
 export interface AssetDeltas {
@@ -109,6 +121,7 @@ export interface AuditConfig {
   minOutputTokens: number;
   llmstatsTtlHours: number;
   experimentalExclude: boolean;
+  usageMix: TokenMix | null;
   aliases: Record<string, string>;
   axes: Record<string, string[]>;
 }

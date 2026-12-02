@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { attachRankings, buildIndex, matchModel } from "./match.ts";
-import { blendedPrice, buildNormalizer, paretoFrontier, scoreFor } from "./recommend.ts";
+import { legacyMix, priceFor, type MixResolver } from "./pricing.ts";
+import { buildNormalizer, paretoFrontier, scoreFor } from "./recommend.ts";
 import type {
   Asset,
   AuditConfig,
@@ -18,13 +19,19 @@ export function buildRecords(
   rankings: Record<string, LLMStatsRankings>,
   aliases: Record<string, string>,
   config: AuditConfig,
+  mixResolver?: MixResolver,
 ): ModelRecord[] {
   const index = buildIndex(catalog);
-  const records: ModelRecord[] = zenModels.map((zen) => ({
-    zen,
-    llmStats: matchModel(zen, index, aliases),
-    blendedPrice: blendedPrice(zen.cost, config.blendRatio),
-  }));
+  const fallbackMix = config.usageMix ?? legacyMix(config.blendRatio);
+  const records: ModelRecord[] = zenModels.map((zen) => {
+    const priceMix = mixResolver?.(zen.id) ?? fallbackMix;
+    return {
+      zen,
+      llmStats: matchModel(zen, index, aliases),
+      blendedPrice: priceFor(zen.cost, priceMix),
+      priceMix,
+    };
+  });
   attachRankings(records, rankings);
   return records;
 }

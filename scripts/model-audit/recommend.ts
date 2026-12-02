@@ -1,4 +1,5 @@
 import type { Asset, AuditConfig, ModelRecord, Verdict } from "./types.ts";
+import { priceFor } from "./pricing.ts";
 
 const EPS = 1e-9;
 
@@ -218,7 +219,7 @@ export function candidatesFor(
     candidates.push({
       id: record.zen.id,
       quality,
-      price: blendedPrice(record.zen.cost, config.blendRatio),
+      price: current.priceMix ? priceFor(record.zen.cost, current.priceMix) : record.blendedPrice,
     });
   }
   return candidates;
@@ -255,7 +256,7 @@ export function recommend(
     }
 
     const currentQuality = scoreFor(current, asset.axis, normalizer);
-    const currentPrice = blendedPrice(current.zen.cost, config.blendRatio);
+    const currentPrice = current.blendedPrice;
     if (currentQuality === null) {
       return withVerdict(
         asset,

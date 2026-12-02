@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { normalizeMix } from "./pricing.ts";
 import type { AuditConfig } from "./types.ts";
 
 export const DEFAULT_CONFIG: AuditConfig = {
@@ -8,6 +9,7 @@ export const DEFAULT_CONFIG: AuditConfig = {
   minOutputTokens: 16000,
   llmstatsTtlHours: 24,
   experimentalExclude: true,
+  usageMix: null,
   aliases: {},
   axes: {
     code: ["spec-implementer", "code-fixer", "code-reviewer", "standards-reviewer"],
@@ -132,6 +134,18 @@ function mergeConfig(parsed: Record<string, Scalar>, warnings: string[]): AuditC
   if (typeof parsed.experimental === "object" && parsed.experimental !== null) {
     const exclude = (parsed.experimental as Record<string, Scalar>).exclude;
     if (typeof exclude === "boolean") config.experimentalExclude = exclude;
+  }
+
+  if (typeof parsed.usage_mix === "object" && parsed.usage_mix !== null && !Array.isArray(parsed.usage_mix)) {
+    const raw = parsed.usage_mix as Record<string, Scalar>;
+    const mix = normalizeMix({
+      input: raw.input,
+      output: raw.output,
+      cacheRead: raw.cache_read,
+      cacheWrite: raw.cache_write,
+    });
+    if (mix) config.usageMix = mix;
+    else warnings.push("config: usage_mix must contain non-negative weights summing above zero; ignored");
   }
 
   if (typeof parsed.aliases === "object" && parsed.aliases !== null && !Array.isArray(parsed.aliases)) {

@@ -5,6 +5,15 @@ max_quality_drop: 0.05
 min_output_tokens: 16000
 llmstats_ttl_hours: 24
 
+# Cache-aware pricing. Weights are normalized, so raw token counts also work.
+# Absent -> legacy blend_ratio (3:1 input:output, no cache). Prefer
+# `--usage-mix <codeburn models --format json output>` for observed workloads.
+# usage_mix:
+#   input: 0.02
+#   output: 0.02
+#   cache_read: 0.95
+#   cache_write: 0.01
+
 experimental:
   exclude: true
 
