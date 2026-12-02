@@ -2,7 +2,7 @@
 description: Human-gated review of a generated spec before implementation begins
 argument-hint: <ISSUE_KEY> [--visual]
 agent: build
-model: opencode/qwen3.6-plus
+model: opencode/glm-5.3-flash
 ---
 
 # Review Spec: $ARGUMENTS

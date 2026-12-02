@@ -3,7 +3,7 @@ name: standards-reviewer
 description: Standards-axis reviewer. Checks a git diff against the repo's documented coding standards plus a Fowler code-smell baseline. Used by /review-code and /letsgo — do not invoke directly.
 mode: subagent
 hidden: true
-model: opencode/qwen3.8-flash
+model: opencode/claude-haiku-5-5
 temperature: 0.2
 permission:
   edit: deny

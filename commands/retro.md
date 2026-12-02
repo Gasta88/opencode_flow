@@ -2,7 +2,7 @@
 description: Retrospective on a coding session — suggest improvements to the agent environment (navigation, automated checks, standards, steering files, tooling), most severe first
 argument-hint: <optional — session or issue key to retrospect on; defaults to the current session>
 agent: build
-model: opencode/qwen3.6-plus
+model: opencode/glm-5.3-flash
 ---
 
 # Retrospective: $ARGUMENTS

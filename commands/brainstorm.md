@@ -2,7 +2,7 @@
 description: Turn a Notion brief into an aligned vision and light GitHub issues on a Project board, routed to the Foundry or human lane.
 argument-hint: <notion-url>
 agent: build
-model: opencode/qwen3.6-plus
+model: opencode/glm-5.3-flash
 ---
 
 # Brainstorm: $ARGUMENTS

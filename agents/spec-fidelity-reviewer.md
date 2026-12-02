@@ -3,7 +3,7 @@ name: spec-fidelity-reviewer
 description: Spec-axis reviewer. Checks whether a git diff faithfully implements the originating spec — missing requirements, scope creep, and wrong implementations, each quoting the spec line. Used by /review-code and /letsgo — do not invoke directly.
 mode: subagent
 hidden: true
-model: opencode/qwen3.8-flash
+model: opencode/claude-haiku-5-5
 temperature: 0.2
 permission:
   edit: deny

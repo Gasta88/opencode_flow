@@ -2,7 +2,7 @@
 description: Implement code changes from an existing spec file, working the Implementation Plan as a task graph with optional parallel frontier dispatch
 argument-hint: <ISSUE_KEY> [--max-parallel N]
 agent: build
-model: opencode/qwen3.5-plus
+model: opencode/glm-5.3-flash
 ---
 
 # Implement Spec: $ARGUMENTS

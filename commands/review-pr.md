@@ -2,7 +2,7 @@
 description: Bounded repair loop for a red Foundry PR — gate, poll checks, merge on green, diagnose and fix on red up to --max-attempts, then mark the issue Blocked via the shared Foundry surface. Headless-safe: never prompts.
 argument-hint: <PR number|URL> [--merge-mode <auto|direct>] [--base <branch>] [--max-attempts N] [--poll-interval S] [--deadline S]
 agent: build
-model: opencode/qwen3.6-plus
+model: opencode/glm-5.3-flash
 ---
 
 # /review-pr: $ARGUMENTS

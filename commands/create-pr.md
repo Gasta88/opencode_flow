@@ -1,7 +1,7 @@
 ---
 description: Create a PR automatically with a derived title and structured description
 agent: build
-model: opencode/qwen3.5-plus
+model: opencode/glm-5.3-flash
 ---
 
 # Create PR

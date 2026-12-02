@@ -2,7 +2,7 @@
 description: Run the full pipeline end-to-end — analyze, auto-resolve spec conflicts, implement, review along three axes (bugs/standards/spec), remediate, and open a PR.
 argument-hint: <path-to-light-spec> [--quick] [--headless] [--fresh] [--resume] [--base <branch>] [--merge-mode <auto|direct>] [--max-spec-turns N] [--max-impl-passes N] [--max-fix-passes N] [--auto-commit] [--no-auto-commit] [--risk-budget N] [--strict-tests] [--no-strict-tests] [--make-ci] [--spec-confidence N]
 agent: build
-model: opencode/qwen3.6-plus
+model: opencode/glm-5.3-flash
 ---
 
 # Let's Go: $ARGUMENTS

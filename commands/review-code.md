@@ -2,7 +2,7 @@
 description: Run a three-axis code review (bugs / standards / spec fidelity) on the current git diff vs main, with a bounded fix loop
 argument-hint: [--max-fix-passes N] [--spec ISSUE_KEY]
 agent: build
-model: opencode/qwen3.5-plus
+model: opencode/glm-5.3-flash
 ---
 
 # Three-Axis Code Review

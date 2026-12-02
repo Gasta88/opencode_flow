@@ -129,3 +129,11 @@ Decision: Model-audit accepts an observed token mix (`--usage-mix <file>` or `us
 Rationale: Real OpenCode workloads are 95–99% cache tokens, so the 3:1 blend inverted two audit recommendations — `deepseek-v4.1-flash → claude-haiku-5-5` is really +70.2% (audit said −4.8%) and `deepseek-v4.1-flash → glm-5.3-flash` is really +295.2% (audit said +13.1%). Cache-aware re-run flips `code-fixer`, `code-review-filter`, and `external-scout` to KEEP.
 Alternatives considered: keep the blended price (rejected — wrong for cache-heavy work), config-only global mix (rejected — per-model codeburn export is more accurate), fix codeburn alone (rejected — the audit would still mis-price).
 Scope: `scripts/model-audit/{pricing,usage,config,types,dataset,recommend,cli}.ts`, `config.yml`; binds future model-audit pricing and the codeburn/audit pairing.
+
+## 2026-12-02 — Model routing updated from the cache-aware audit
+
+Issue: model-audit
+Decision: Apply the cache-aware audit's SWITCH verdicts. `code-reviewer`, `spec-fidelity-reviewer`, `spec-implementer`, `standards-reviewer` → `opencode/claude-haiku-5-5`; `spec-analyst`, `spec-conflict-checker` → `opencode/deepseek-v4.1-flash`; all commands (`analyze-issue`, `create-pr`, `implement-loop`, `implement-spec`, `review-code`, `brainstorm`, `handover`, `letsgo`, `retro`, `review-pr`, `review-spec`) → `opencode/glm-5.3-flash`. `code-fixer`, `code-review-filter`, `dod-evaluator`, `external-scout`, `spec-analyst-quick` stay on `opencode/deepseek-v4.1-flash`. **Supersedes the model-routing half of 2026-10-19.**
+Rationale: The cache-aware audit (`specs/model-audit/cache-aware/report-2026-12-02.md`, codeburn token mix + Zen prices) predicts −30.4% (qwen3.8-flash → claude-haiku-5-5), −76.0% (qwen3.8-flash → deepseek-v4.1-flash), −33.0% (qwen3.5-plus → glm-5.3-flash), and −77.0% (qwen3.6-plus → glm-5.3-flash); it held deepseek-v4.1-flash → claude/glm as real cost increases. Post-switch audit: KEEP 22, INHERITS 3.
+Alternatives considered: apply the legacy 3:1-blend audit (rejected — contradicted by cache-heavy usage), switch code-fixer/code-review-filter/external-scout (rejected — +70%/+295% real cost).
+Scope: `agents/*.md` and `commands/*.md` `model:` frontmatter; the global OpenCode mirror is not changed by this decision and needs a separate sync.

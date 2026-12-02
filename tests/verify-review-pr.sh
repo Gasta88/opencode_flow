@@ -68,7 +68,7 @@ fi
 
 printf '=== UT-parse — frontmatter + argument parsing (seam S1) ===\n'
 
-contains "UT1 model: opencode/qwen3.6-plus" "$CMD" 'model: opencode/qwen3.6-plus'
+contains "UT1 model: opencode/glm-5.3-flash" "$CMD" 'model: opencode/glm-5.3-flash'
 contains "UT2 Load skill: foundry-headless-contract" "$CMD" 'Load skill: foundry-headless-contract'
 count_occ "UT3 --max-attempts default 2" '--max-attempts' 3 "$CMD"  # Step 0 parse + Step 5 loop + Step 6 exhaustion
 contains "UT4 --poll-interval default 60" "$CMD" '--poll-interval'
