@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { attachRankings, buildIndex, matchModel } from "./match.ts";
-import { blendedPrice, paretoFrontier, scoreFor } from "./recommend.ts";
+import { blendedPrice, buildNormalizer, paretoFrontier, scoreFor } from "./recommend.ts";
 import type {
   Asset,
   AuditConfig,
@@ -80,6 +80,7 @@ export function buildDataset(input: {
   records: ModelRecord[];
   meta: FetchMeta;
 }) {
+  const normalizer = buildNormalizer(input.records);
   const axisByModel = new Map<string, string>();
   for (const asset of input.assets) {
     if (asset.zenId && asset.axis !== "inherits" && !axisByModel.has(asset.zenId)) {
@@ -104,7 +105,7 @@ export function buildDataset(input: {
         blended_price: record.blendedPrice,
         primary_axis: axisByModel.get(record.zen.id) ?? null,
         primary_score: axisByModel.has(record.zen.id)
-          ? scoreFor(record, axisByModel.get(record.zen.id)!)
+          ? scoreFor(record, axisByModel.get(record.zen.id)!, normalizer)
           : null,
         top_score: maxScore(record),
         code_score: record.llmStats.topScores.code ?? null,

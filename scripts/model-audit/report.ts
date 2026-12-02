@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { candidatesFor, paretoFrontier, scoreFor } from "./recommend.ts";
+import { buildNormalizer, candidatesFor, paretoFrontier, scoreFor } from "./recommend.ts";
 import type {
   Asset,
   AuditConfig,
@@ -59,8 +59,9 @@ function candidateTable(
   records: ModelRecord[],
   config: AuditConfig,
   allowExperimental: boolean,
+  normalizer: ReturnType<typeof buildNormalizer>,
 ): string[] {
-  const candidates = candidatesFor(current, asset.axis, records, config, allowExperimental);
+  const candidates = candidatesFor(current, asset.axis, records, config, allowExperimental, normalizer);
   if (candidates.length === 0) {
     return ["", "_No scored, stable, context-compatible Zen candidates._"];
   }
@@ -100,6 +101,7 @@ function renderAsset(
   records: ModelRecord[],
   config: AuditConfig,
   allowExperimental: boolean,
+  normalizer: ReturnType<typeof buildNormalizer>,
 ): string[] {
   const lines: string[] = [
     `### \`${asset.path}\` — ${asset.kind} — **${asset.verdict}**`,
@@ -156,7 +158,7 @@ function renderAsset(
   if (asset.note) lines.push(`- Note: ${asset.note}`);
 
   lines.push(
-    ...candidateTable(asset, current, records, config, allowExperimental),
+    ...candidateTable(asset, current, records, config, allowExperimental, normalizer),
     "",
     "_Verdicts are evidence for a human decision; the audit never changes model assignments._",
   );
@@ -262,6 +264,7 @@ export function writeReport(
   },
 ): string {
   const { assets, records, config, meta, snapshotDiff, allowExperimental } = input;
+  const normalizer = buildNormalizer(records);
   const lines: string[] = [
     `# Model audit — ${meta.zenSnapshot}`,
     "",
@@ -294,7 +297,7 @@ export function writeReport(
   );
 
   for (const asset of assets) {
-    lines.push(...renderAsset(asset, records, config, allowExperimental), "");
+    lines.push(...renderAsset(asset, records, config, allowExperimental, normalizer), "");
   }
 
   if (assets.some((asset) => asset.verdict === "SWITCH" || asset.verdict === "UPGRADE" || asset.verdict === "SAVE")) {

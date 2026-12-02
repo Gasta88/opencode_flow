@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_CONFIG } from "./config.ts";
-import { blendedPrice, dominates, paretoFrontier, recommend, scoreFor } from "./recommend.ts";
+import {
+  blendedPrice,
+  buildNormalizer,
+  dominates,
+  paretoFrontier,
+  recommend,
+  scoreFor,
+} from "./recommend.ts";
 import type { Asset, AuditConfig, ModelRecord, ZenModel } from "./types.ts";
 
 function makeZen(id: string, overrides: Partial<ZenModel> = {}): ZenModel {
@@ -65,7 +72,7 @@ function makeAsset(zenId: string, axis = "code", overrides: Partial<Asset> = {})
 }
 
 function run(assets: Asset[], records: ModelRecord[], config: AuditConfig = DEFAULT_CONFIG) {
-  return recommend(assets, records, config);
+  return recommend(assets, records, config, { normalize: false });
 }
 
 describe("blendedPrice", () => {
@@ -102,6 +109,98 @@ describe("scoreFor fallbacks", () => {
     const record = makeRecord("x", null, 1);
     record.llmStats.rankings.reasoning = { rank: 1, score: 70 };
     expect(scoreFor(record, "reasoning")).toBe(70);
+  });
+
+  test("balanced averages available scores when no normalizer is given", () => {
+    const record = makeRecord("x", 70, 1);
+    record.llmStats.topScores = { code: 70, reasoning: 88 };
+    expect(scoreFor(record, "balanced")).toBe(79);
+  });
+});
+
+describe("balanced normalization", () => {
+  function scored(id: string, topScores: Record<string, number>): ModelRecord {
+    const record = makeRecord(id, null, 1);
+    record.llmStats.topScores = topScores;
+    return record;
+  }
+
+  test("is bounded and scale-invariant across mixed metric families", () => {
+    const records = [
+      scored("elo-heavy", { code: 0.9, reasoning: 0.8, legal: 15000, finance: 1500 }),
+      scored("normalized", { code: 0.5, reasoning: 0.4, legal: 0.2 }),
+    ];
+    const normalizer = buildNormalizer(records);
+    const high = normalizer.balanced(records[0])!;
+    const low = normalizer.balanced(records[1])!;
+    expect(high).toBeGreaterThan(low);
+    expect(high).toBeLessThanOrEqual(1);
+    expect(high - low).toBeLessThan(1);
+  });
+
+  test("ranks a model above another when it wins on most shared metrics", () => {
+    const records = [
+      scored("winner", { code: 0.9, reasoning: 0.8, math: 0.7 }),
+      scored("loser", { code: 0.2, reasoning: 0.3, math: 0.1 }),
+    ];
+    const normalizer = buildNormalizer(records);
+    expect(normalizer.balanced(records[0])!).toBeGreaterThan(normalizer.balanced(records[1])!);
+  });
+
+  test("falls back to rankings when a model has no top scores", () => {
+    const record = makeRecord("ranked-only", null, 1);
+    record.llmStats.rankings.math = { rank: 3, score: 85 };
+    const normalizer = buildNormalizer([record]);
+    expect(normalizer.balanced(record)).toBe(1);
+  });
+
+  test("keeps balanced SWITCH deltas normalized", () => {
+    const current = scored("current", { code: 0.5, reasoning: 0.4, legal: 1500 });
+    const cheaper = scored("cheaper", { code: 0.6, reasoning: 0.5, legal: 1200 });
+    const [asset] = recommend([makeAsset("current", "balanced")], [current, cheaper], DEFAULT_CONFIG);
+    expect(asset.verdict).toBe("SWITCH");
+    expect(asset.bestCandidate).toBe("cheaper");
+    expect(Math.abs(asset.deltas!.quality)).toBeLessThan(1);
+  });
+});
+
+describe("direct axis normalization", () => {
+  function scored(id: string, topScores: Record<string, number>, price = 1): ModelRecord {
+    const record = makeRecord(id, null, price);
+    record.llmStats.topScores = topScores;
+    return record;
+  }
+
+  test("normalizes a direct axis to percentiles while keeping the raw score without a normalizer", () => {
+    const records = [
+      scored("elo", { code: 318 }),
+      scored("probability", { code: 0.5 }),
+      scored("middle", { code: 0.6 }),
+    ];
+    const normalizer = buildNormalizer(records);
+    expect(scoreFor(records[0], "code", normalizer)).toBe(1);
+    expect(scoreFor(records[1], "code", normalizer)).toBeCloseTo(1 / 3);
+    expect(scoreFor(records[2], "code", normalizer)).toBeCloseTo(2 / 3);
+    expect(scoreFor(records[0], "code")).toBe(318);
+  });
+
+  test("keeps direct-insight deltas bounded when recommend normalizes", () => {
+    const current = scored("current", { reasoning: 0.7 });
+    const candidate = scored("candidate", { reasoning: 248.5 });
+    const [asset] = recommend([makeAsset("current", "reasoning")], [current, candidate], DEFAULT_CONFIG);
+    expect(asset.verdict).toBe("SWITCH");
+    expect(asset.bestCandidate).toBe("candidate");
+    expect(Math.abs(asset.deltas!.quality)).toBeLessThan(1);
+  });
+
+  test("falls back to the ranking percentile for a direct axis with no top score", () => {
+    const ranked = scored("ranked", {});
+    ranked.llmStats.rankings.code = { rank: 2, score: 84 };
+    const other = scored("other", {});
+    other.llmStats.rankings.code = { rank: 1, score: 90 };
+    const normalizer = buildNormalizer([ranked, other]);
+    expect(scoreFor(ranked, "code", normalizer)).toBeCloseTo(0.5);
+    expect(scoreFor(other, "code", normalizer)).toBe(1);
   });
 });
 
@@ -241,10 +340,10 @@ describe("scoreFor", () => {
     expect(scoreFor(record, "reasoning")).toBe(70);
   });
 
-  test("balanced uses the maximum available score", () => {
+  test("balanced uses the mean rather than the max, even without a normalizer", () => {
     const record = makeRecord("x", 70, 1);
     record.llmStats.topScores = { code: 70, reasoning: 88 };
-    expect(scoreFor(record, "balanced")).toBe(88);
+    expect(scoreFor(record, "balanced")).toBe(79);
   });
 
   test("returns null when no score exists", () => {

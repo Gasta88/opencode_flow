@@ -9,7 +9,8 @@ experimental:
   exclude: true
 
 # Fallback only: zen-id -> llm-stats id. Every target is validated against live Zen.
-aliases: {}
+aliases:
+  qwen3.5-plus: qwen3.5-397b-a17b
 
 # Primary quality axis per asset name (basename without .md).
 axes:

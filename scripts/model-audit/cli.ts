@@ -3,7 +3,7 @@ import { loadConfig } from "./config.ts";
 import { buildDataset, buildRecords, writeDataset, writeFetchMeta } from "./dataset.ts";
 import { inventory } from "./inventory.ts";
 import { LLMStatsClient, redact, resolveApiKey } from "./llmstats.ts";
-import { paretoFrontier, recommend, scoreFor } from "./recommend.ts";
+import { buildNormalizer, paretoFrontier, recommend, scoreFor } from "./recommend.ts";
 import { writeReport } from "./report.ts";
 import type { FetchMeta, LLMStatsRankings, ModelRecord } from "./types.ts";
 import { fetchZenCatalog } from "./zen.ts";
@@ -309,8 +309,9 @@ async function runCompare(parsed: ParsedArgs): Promise<number> {
   const { config } = loadConfig(process.env.MODEL_AUDIT_CONFIG ?? CONFIG_PATH);
   const { catalog, rankings } = await fetchStats(parsed, outDir, fixturesDir, config, apiKey);
   const records = buildRecords(zen.models, catalog, rankings, config.aliases, config);
+  const normalizer = buildNormalizer(records);
   const points = records
-    .map((record) => ({ id: record.zen.id, quality: scoreFor(record, "balanced"), record }))
+    .map((record) => ({ id: record.zen.id, quality: scoreFor(record, "balanced", normalizer), record }))
     .filter((point): point is { id: string; quality: number; record: ModelRecord } => point.quality !== null);
   const frontier = new Set(
     paretoFrontier(points.map(({ id: pointId, quality, record }) => ({ id: pointId, quality, price: record.blendedPrice }))).map(
@@ -324,7 +325,7 @@ async function runCompare(parsed: ParsedArgs): Promise<number> {
       `${record.zen.id}  ${record.zen.name}\n` +
         `  price: ${record.zen.cost.input}/${record.zen.cost.output} $/M (blended ${record.blendedPrice.toFixed(4)})\n` +
         `  context/output: ${record.zen.limits.context}/${record.zen.limits.output}\n` +
-        `  scores: top ${scoreFor(record, "balanced")?.toFixed(1) ?? "—"} · code ${record.llmStats.topScores.code?.toFixed(1) ?? "—"} · reasoning ${record.llmStats.topScores.reasoning?.toFixed(1) ?? "—"}\n` +
+        `  scores: top ${scoreFor(record, "balanced", normalizer)?.toFixed(1) ?? "—"} · code ${record.llmStats.topScores.code?.toFixed(1) ?? "—"} · reasoning ${record.llmStats.topScores.reasoning?.toFixed(1) ?? "—"}\n` +
         `  frontier (balanced vs price): ${frontier.has(record.zen.id) ? "yes" : "no"}`,
     );
   };

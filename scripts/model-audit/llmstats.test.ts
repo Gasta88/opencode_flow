@@ -25,7 +25,7 @@ describe("resolveApiKey", () => {
   test("falls back to the script .env", () => {
     const dir = mkdtempSync(join(tmpdir(), "model-audit-key-"));
     writeFileSync(join(dir, ".env"), "LLM_STATS_API_KEY=file-key\n");
-    expect(resolveApiKey({ env: {}, scriptDir: dir })).toBe("file-key");
+    expect(resolveApiKey({ env: {}, scriptDir: dir, homeDir: dir })).toBe("file-key");
   });
 
   test("returns null when no key exists", () => {

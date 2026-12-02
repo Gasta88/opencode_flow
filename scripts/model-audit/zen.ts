@@ -24,13 +24,14 @@ function num(value: unknown): number {
 }
 
 export function isExperimental(id: string, name: string): boolean {
-  const haystack = `${id} ${name}`.toLowerCase();
+  const normalized = `${id} ${name}`.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const tokens = new Set(normalized.split(" ").filter(Boolean));
   return (
-    /(^|[-_])free($|[-_])/.test(haystack) ||
-    haystack.includes("alpha") ||
-    haystack.includes("stealth") ||
-    haystack.includes("big-pickle") ||
-    /(^|[-_])preview($|[-_])/.test(haystack)
+    tokens.has("free") ||
+    tokens.has("alpha") ||
+    tokens.has("stealth") ||
+    tokens.has("preview") ||
+    normalized.includes("big pickle")
   );
 }
 
