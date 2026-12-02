@@ -41,3 +41,12 @@ Use `mem_save` / `mem_update` / `mem_session_summary` for progress; Markdown sta
 ## Rule 10 — Engram: Search Before Assuming
 
 Before re-deriving prior work, `mem_search` with task keywords; for recall requests use `mem_context` then `mem_search`.
+
+## Rule 11 — Model changes require a model audit
+
+Before changing any `model:` in `agents/` or `commands/`, or when the user asks to
+evaluate, switch, or upgrade models:
+1. Run `bun scripts/model-audit/cli.ts audit` (requires `LLM_STATS_API_KEY`; Zen is fetched live, LLM-Stats cached 24h).
+2. Use the per-asset report under `specs/model-audit/` as evidence; cite the asset and deltas in the spec/progress.
+3. Never act on a report older than 30 days or stamped `STALE`; retry without `--allow-stale` once Zen is reachable. Use `--refresh` only to force an LLM-Stats refetch.
+4. Only OpenCode Zen models may be proposed. A model absent from the live Zen catalog is never a candidate.

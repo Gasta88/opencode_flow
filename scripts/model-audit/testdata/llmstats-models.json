@@ -1,0 +1,20 @@
+{
+  "models": [
+    { "id": "qwen3.8-flash", "name": "Qwen3.8 Flash", "organization": "Qwen", "family": "qwen3.8", "top_scores": { "code": 72.1, "reasoning": 68.4 } },
+    { "id": "qwen3.8-max", "name": "Qwen3.8 Max", "organization": "Qwen", "family": "qwen3.8", "top_scores": { "code": 78.2, "reasoning": 81.0 } },
+    { "id": "qwen3.6-plus", "name": "Qwen3.6 Plus", "organization": "Qwen", "family": "qwen3.6", "top_scores": { "code": 70.0, "reasoning": 71.0 } },
+    { "id": "qwen3.5-plus", "name": "Qwen3.5 Plus", "organization": "Qwen", "family": "qwen3.5", "top_scores": { "code": 66.0, "reasoning": 67.0 } },
+    { "id": "qwen3.5-flash-lite", "name": "Qwen3.5 Flash Lite", "organization": "Qwen", "family": "qwen3.5", "top_scores": { "code": 60.0, "reasoning": 58.0 } },
+    { "id": "deepseek-v4.1-flash", "name": "DeepSeek V4.1 Flash", "organization": "DeepSeek", "family": "deepseek-v4.1", "top_scores": { "code": 68.0, "reasoning": 65.0 } },
+    { "id": "deepseek-v4.1-flash-free", "name": "DeepSeek V4.1 Flash Free", "organization": "DeepSeek", "family": "deepseek-v4.1", "top_scores": { "code": 60.0, "reasoning": 60.0 } },
+    { "id": "gpt-5.1-codex-mini", "name": "GPT 5.1 Codex Mini", "organization": "OpenAI", "family": "gpt-5.1", "top_scores": { "code": 73.0, "reasoning": 70.0 } },
+    { "id": "gpt-5.4-mini", "name": "GPT-5.4 Mini", "organization": "OpenAI", "family": "gpt-5.4", "top_scores": { "code": 74.0, "reasoning": 77.0 } },
+    { "id": "glm-5.3", "name": "GLM 5.3", "organization": "Zhipu", "family": "glm-5.3", "top_scores": { "code": 76.0, "reasoning": 74.0 } },
+    { "id": "gpt-5.3-codex", "name": "GPT-5.3 Codex", "organization": "OpenAI", "family": "gpt-5.3", "top_scores": { "code": 84.0, "reasoning": 80.0 } },
+    { "id": "claude-opus-4-5", "name": "Claude Opus 4.5", "organization": "Anthropic", "family": "claude-opus-4.5", "top_scores": { "code": 82.0, "reasoning": 88.0 } },
+    { "id": "big-pickle", "name": "Big Pickle", "organization": "OpenCode", "family": "big-pickle", "top_scores": {} },
+    { "id": "llmstats-only-model", "name": "LLM Stats Only Model", "organization": "Fixture", "family": "fixture", "top_scores": { "code": 99.0, "reasoning": 99.0 } }
+  ],
+  "next_cursor": null,
+  "total": 14
+}

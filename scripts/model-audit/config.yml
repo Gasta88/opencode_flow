@@ -1,0 +1,19 @@
+# model-audit defaults. Absent or malformed values fall back to built-in defaults.
+blend_ratio: 3
+max_premium: 0.25
+max_quality_drop: 0.05
+min_output_tokens: 16000
+llmstats_ttl_hours: 24
+
+experimental:
+  exclude: true
+
+# Fallback only: zen-id -> llm-stats id. Every target is validated against live Zen.
+aliases: {}
+
+# Primary quality axis per asset name (basename without .md).
+axes:
+  code: [spec-implementer, code-fixer, code-reviewer, standards-reviewer]
+  reasoning: [spec-analyst, spec-analyst-quick, spec-conflict-checker, dod-evaluator]
+  balanced: [letsgo, analyze-issue, review-spec, review-code, review-pr, implement-spec, implement-loop, create-pr, handover, retro, brainstorm]
+  price: [external-scout]

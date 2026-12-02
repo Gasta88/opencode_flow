@@ -1,5 +1,7 @@
 .DS_Store
 
+.env
+
 pr-description.md
 
 specs/*-extdocs.md
